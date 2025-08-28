@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <title>हिंदी वर्डस्केप्स - Crossword Mode</title>
+  <style>
+    body {
+      font-family: 'Noto Sans Devanagari', sans-serif;
+      background: linear-gradient(to bottom, #e0f7fa, #ffffff);
+      text-align: center;
+      margin: 0;
+    }
+    h1 {
+      background: linear-gradient(90deg, #0288d1, #26c6da);
+      color: white;
+      margin: 0;
+      padding: 15px;
+      font-size: 32px;
+      letter-spacing: 2px;
+      text-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+    }
+    h2 {
+      margin: 10px 0;
+      color: #00796b;
+    }
+    .grid {
+      display: grid;
+      justify-content: center;
+      margin-top: 20px;
+      grid-gap: 4px;
+    }
+    .fade-out {
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    .cell {
+      width: 50px;
+      height: 50px;
+      font-size: 22px;
+      border-radius: 12px;
+      line-height: 50px;
+      background: #b3e5fc;
+      color: #01579b;
+      font-weight: bold;
+      box-shadow: inset 0 0 5px rgba(0,0,0,0.2);
+      transition: background 0.3s;
+    }
+    .cell.inactive {
+      visibility: hidden;
+      border: none;
+      background: transparent;
+    }
+    .circle-container {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      margin: 30px auto;
+    }
+    .circle-letter {
+      width: 65px;
+      height: 65px;
+      background: radial-gradient(circle at top left, #81d4fa, #29b6f6);
+      border-radius: 50%;
+      text-align: center;
+      line-height: 65px;
+      font-size: 24px;
+      position: absolute;
+      cursor: pointer;
+      user-select: none;
+      color: white;
+      font-weight: bold;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .circle-letter:hover {
+      transform: scale(1.15);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+    }
+    #selectedWord {
+      font-size: 26px;
+      margin: 12px;
+      min-height: 30px;
+      font-weight: bold;
+      color: #0277bd;
+    }
+    #hint {
+      background: linear-gradient(90deg, #4fc3f7, #0288d1);
+      padding: 10px 15px;
+      color: white;
+      border: none;
+      margin-top: 10px;
+      cursor: pointer;
+      border-radius: 20px;
+      font-size: 16px;
+      font-weight: bold;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+    }
+    #hint:hover {
+      background: linear-gradient(90deg, #0288d1, #4fc3f7);
+    }
+    #message {
+      margin-top: 20px;
+      font-size: 22px;
+      color: #00695c;
+      font-weight: bold;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+      animation: floatMsg 2s infinite ease-in-out alternate;
+    }
+    @keyframes floatMsg {
+      from { transform: translateY(0); }
+      to { transform: translateY(-5px); }
+    }
+    #foundWords {
+      margin-top: 20px;
+      font-size: 18px;
+      color: #004d40;
+    }
+  </style>
+</head>
+<body>
+
+<h1>शब्द गंगा 🌊</h1>
+<h2 id="levelTheme"></h2>
+
+<div id="selectedWord"></div>
+<div class="circle-container" id="letterWheel"></div>
+<div class="grid" id="crossword"></div>
+<div id="foundWords"></div>
+<div id="message"></div>
+
+<script>
+  // 🔹 Define 5 levels (replace अक्षर + शब्द with your own later)
+  const levels = [
+    {
+      letters: ["ा","ा","ल","म","ल"],
+      words: [
+        { word: "माला", row: 1, col: 0, dir: "across" },
+        { word: "माल", row: 0, col: 1, dir: "down" },
+        { word: "लाला", row: 1, col: 2, dir: "down" },
+        { word: "लाल", row: 2, col: 1, dir: "across" }
+      ]
+    },
+    {
+      letters: ["ग","ज","ा","ा"],
+      words: [
+        { word: "जग", row: 0, col: 3, dir: "down" },
+        { word: "जागा", row: 1, col: 1, dir: "across" },
+        { word: "जगा", row: 1, col: 1, dir: "down" },
+        { word: "गाजा", row: 3, col: 0, dir: "across" }
+
+      ]
+    },
+    {
+      letters: ["क","न","म","न"],
+      words: [
+        { word: "कन", row: 0, col: 0, dir: "across" },
+        { word: "नमन", row: 0, col: 1, dir: "down" },
+        { word: "मन", row: 1, col: 1, dir: "across" },
+        { word: "नमक", row: 2, col: 1, dir: "across" }
+      ]
+    },
+    {
+      letters: ["अ","ा","ग","ल", "ब", "ल"],
+      words: [
+        { word: "अाग", row: 0, col: 1, dir: "down" },
+        { word: "बाल", row: 1, col: 0, dir: "across" },
+        { word: "लाल", row: 1, col: 2, dir: "down" },
+        { word: "गाल", row: 2, col: 1, dir: "across" }
+      ]
+    },
+    {
+      letters: ["स", "स", "अ","र","ा","क", "क", "र", "ा"],
+      words: [
+        { word: "सरकार", row: 2, col: 0, dir: "across" },
+        { word: "सारस", row: 0, col: 1, dir: "down" },
+        { word: "अाकार", row: 0, col: 2, dir: "down" },
+        { word: "काका", row: 1, col: 3, dir: "down" },
+        { word: "रास", row: 2, col: 4, dir: "down" }
+      ]
+    }
+  ];
+
+  let currentLevel = 0;
+  let foundWords = [];
+  let selectedIndices = [];
+  let selectedText = "";
+  let allPositions = new Set();
+  let placedLetters = {};
+  let maxRow = 0, maxCol = 0;
+
+  const crossword = document.getElementById("crossword");
+  const letterWheel = document.getElementById("letterWheel");
+  const selectedWordDiv = document.getElementById("selectedWord");
+  const foundWordsDiv = document.getElementById("foundWords");
+  const messageDiv = document.getElementById("message");
+
+  function loadLevel(levelIndex) {
+    const levelData = levels[levelIndex];
+    foundWords = [];
+    selectedIndices = [];
+    selectedText = "";
+    allPositions = new Set();
+    placedLetters = {};
+    maxRow = 0;
+    maxCol = 0;
+    messageDiv.textContent = "";
+    foundWordsDiv.textContent = "";
+
+    // Pre-calc cells
+    for (let { word, row, col, dir } of levelData.words) {
+      for (let i = 0; i < word.length; i++) {
+        let r = dir === 'down' ? row + i : row;
+        let c = dir === 'across' ? col + i : col;
+        allPositions.add(`${r},${c}`);
+        if (r > maxRow) maxRow = r;
+        if (c > maxCol) maxCol = c;
+      }
+    }
+    crossword.style.gridTemplateColumns = `repeat(${maxCol + 1}, 50px)`;
+    createGrid();
+    renderCircle(levelData);
+  }
+
+  function createGrid() {
+    crossword.innerHTML = '';
+    for (let r = 0; r <= maxRow; r++) {
+      for (let c = 0; c <= maxCol; c++) {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.id = `cell-${r}-${c}`;
+        if (!allPositions.has(`${r},${c}`)) cell.classList.add("inactive");
+        crossword.appendChild(cell);
+      }
+    }
+  }
+
+  function updateGridDisplay() {
+    for (let key in placedLetters) {
+      const [r, c] = key.split(",").map(Number);
+      const cell = document.getElementById(`cell-${r}-${c}`);
+      if (cell) cell.textContent = placedLetters[key];
+    }
+  }
+
+  function renderCircle(levelData) {
+    const radius = 80;
+    const centerX = 100;
+    const centerY = 100;
+    letterWheel.innerHTML = '';
+    levelData.letters.forEach((letter, index) => {
+      const angle = (2 * Math.PI / levelData.letters.length) * index;
+      const x = centerX + radius * Math.cos(angle) - 30;
+      const y = centerY + radius * Math.sin(angle) - 30;
+      const div = document.createElement("div");
+      div.className = "circle-letter";
+      div.style.left = `${x}px`;
+      div.style.top = `${y}px`;
+      div.textContent = letter;
+      div.dataset.index = index;
+      div.addEventListener("mousedown", () => startSelection(index, levelData));
+      letterWheel.appendChild(div);
+    });
+  }
+let moveHandler = null;
+
+  function startSelection(index, levelData) {
+  selectedIndices = [index];
+  selectedText = levelData.letters[index];
+  selectedWordDiv.textContent = selectedText;
+
+  // save a reference to the move handler
+  moveHandler = function(e) {
+  continueSelection(e, levels[currentLevel]);
+};
+
+  document.addEventListener("mousemove", moveHandler);
+  document.addEventListener("mouseup", () => endSelection(levelData), { once: true });
+}
+
+
+  function continueSelection(e, levelData) {
+    const elements = document.elementsFromPoint(e.clientX, e.clientY);
+    const newEl = elements.find(el => el.classList && el.classList.contains("circle-letter"));
+    if (newEl) {
+      const idx = parseInt(newEl.dataset.index);
+      if (!selectedIndices.includes(idx)) {
+        selectedIndices.push(idx);
+        selectedText += levelData.letters[idx];
+        selectedWordDiv.textContent = selectedText;
+      }
+    }
+  }
+
+  function endSelection() {
+  checkWord(selectedText, levels[currentLevel]);
+  selectedIndices = [];
+  selectedText = "";
+  selectedWordDiv.textContent = "";
+
+  // properly remove the specific handler we added
+  if (moveHandler) {
+    document.removeEventListener("mousemove", moveHandler);
+    moveHandler = null;
+  }
+}
+
+
+  function checkWord(word, levelData) {
+      console.log("Selected:", JSON.stringify(word));
+  console.log("Looking for:", levelData.words.map(w => JSON.stringify(w.word)));
+    const match = levelData.words.find(w => w.word === word && !foundWords.includes(word));
+    console.log("Match found?", match);
+    if (match) {
+      placeWord(match);
+      foundWords.push(word);
+      updateFoundWords();
+      messageDiv.textContent = `✅ सही शब्द मिला: ${word}`;
+      if (foundWords.length === levelData.words.length) {
+        levelCompleted();
+      }
+    }
+  }
+
+  function placeWord({ word, row, col, dir }) {
+    console.log("Placing:", word, row, col, dir);
+    for (let i = 0; i < word.length; i++) {
+      let r = dir === 'down' ? row + i : row;
+      let c = dir === 'across' ? col + i : col;
+      placedLetters[`${r},${c}`] = word[i];
+    }
+    updateGridDisplay();
+  }
+
+  function updateFoundWords() {
+    foundWordsDiv.textContent = `मिले शब्द: ${foundWords.join(", ")}`;
+  }
+
+  function levelCompleted() {
+    if (currentLevel < levels.length - 1) {
+      messageDiv.textContent = "🎉 स्तर पूरा हुआ! अगले स्तर पर जा रहे हैं...";
+      setTimeout(() => {
+        currentLevel++;
+        loadLevel(currentLevel);
+      }, 2000);
+    } else {
+          messageDiv.textContent = "🏆 बधाई! आपने सभी स्तर पूरे कर लिए!";
+
+  // fade out elements
+  [letterWheel, crossword, foundWordsDiv].forEach(el => {
+    el.classList.add("fade-out");
+    setTimeout(() => el.style.display = "none", 500);
+  });
+    }
+  }
+
+  // Start with level 1
+  loadLevel(currentLevel);
+</script>
+</body>
+</html>
